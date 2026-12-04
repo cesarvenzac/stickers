@@ -27,6 +27,10 @@ describe("<sticker-image>'s attributes", () => {
     expect(optionsOf(tag({ tear: "false" })).tear).toBe(false);
   });
 
+  it("read a chrome finish's metal", () => {
+    expect(optionsOf(tag({ finish: "chrome", metal: "gold" }))).toMatchObject({ finish: "chrome", metal: "gold" });
+  });
+
   it("read dark as auto, on or off, and touch as hold or press alone", () => {
     expect(optionsOf(tag({ dark: "" })).dark).toBe(true);
     expect(optionsOf(tag({ dark: "auto" })).dark).toBe("auto");

@@ -15,7 +15,7 @@ import { type CSSProperties, type HTMLAttributes, useEffect, useLayoutEffect, us
 
 import type { Source } from "./art.ts";
 import { type StickerWords, WORDS } from "./keys.ts";
-import { sticker, type Sticker as Handle, type StickerOptions } from "./sticker.ts";
+import { METAL_TONES, sticker, type Sticker as Handle, type StickerOptions } from "./sticker.ts";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -42,6 +42,7 @@ export function Sticker({
   handle,
   finish,
   pattern,
+  metal,
   label,
   outline,
   smooth,
@@ -73,7 +74,7 @@ export function Sticker({
 }: StickerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const made = useRef<Handle | null>(null);
-  const options: StickerOptions = { finish, pattern, label, outline, smooth, border, back, print, peel, drag, tear, puffy, touch, bounds, dark, glow, curl, comesOff, shine, seed, reducedMotion, announce };
+  const options: StickerOptions = { finish, pattern, metal, label, outline, smooth, border, back, print, peel, drag, tear, puffy, touch, bounds, dark, glow, curl, comesOff, shine, seed, reducedMotion, announce };
   const calls = useRef({ onPeel, onTear, onPick, onDrop, handle, words });
   const latest = useRef({ src, options });
   // Before the effects below read them: the callbacks and options of this render.
@@ -120,8 +121,10 @@ export function Sticker({
   }, [placeKey]);
 
   const width = outline ?? 6;
+  // Chrome's border is its metal until the shader shows the room in it.
+  const edge = border ?? (finish === "chrome" ? METAL_TONES[metal && metal in METAL_TONES ? metal : "silver"][1] : "white");
   // In the flow, filling the box (so the element needn't be positioned yet), the art inside its border.
-  const standIn: CSSProperties = { display: "block", width: "100%", height: "100%", boxSizing: "border-box", padding: width + 1.5, filter: outlineOf(width, border ?? "white"), pointerEvents: "none" };
+  const standIn: CSSProperties = { display: "block", width: "100%", height: "100%", boxSizing: "border-box", padding: width + 1.5, filter: outlineOf(width, edge), pointerEvents: "none" };
   const placed: CSSProperties = place ? { translate: `${place.x}px ${place.y}px`, rotate: `${place.angle}rad` } : {};
   return (
     <div ref={ref} role="img" aria-roledescription="sticker" aria-label={label} {...rest} style={{ ...placed, ...style }}>

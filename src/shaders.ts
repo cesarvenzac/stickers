@@ -2,7 +2,7 @@
  * The shader. Every pixel is worked back to the point of the sheet seen there (through the sheet's
  * lift and tilt in perspective, then through the peel's curl, as `peel.ts` works it out), shaded in
  * its finish, edged by its die-cut, over the shadow it casts. The finishes are how paper, gloss,
- * holographic foil (in its patterns), glitter and glow-in-the-dark phosphor take the light.
+ * holographic foil (in its patterns), glitter, glow-in-the-dark phosphor and chrome take the light.
  *
  * Coordinates are the box's own: pixels, x right and y down from its top left corner, z up toward
  * the viewer. The light is a point above the pointer; shadows fall from a fixed light above and a
@@ -27,10 +27,13 @@ void main() {
 }`);
 
 /** Every finish, as `finish` takes them (and, by its place here, as the shader numbers them). */
-export const FINISHES = ["paper", "gloss", "holo", "glitter", "glow"] as const;
+export const FINISHES = ["paper", "gloss", "holo", "glitter", "glow", "chrome"] as const;
 
 /** How a holographic foil's grooves are laid, as `pattern` takes them (numbered by their place here). */
 export const PATTERNS = ["smooth", "lines", "squares", "dots", "shards"] as const;
+
+/** A chrome finish's metals, as `metal` takes them. */
+export const METALS = ["silver", "gold"] as const;
 
 /** What the finishes need: noise, colour, the lights. */
 const SHARED = `
@@ -51,6 +54,7 @@ uniform int uPattern;   // a holographic foil's
 uniform float uSeed;
 uniform float uCharge;  // the phosphor's glow
 uniform vec3 uGlow;     // and its colour
+uniform mat3 uMetal;    // a chrome finish's metal: its dark, its middle and its light
 
 out vec4 outColor;
 
@@ -68,6 +72,21 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
+// What a mirror shows of the room, at \`t\` across it, round and round: a bright sky, a hard dark
+// horizon, a lighter floor, and again. Brightness alone: the metal's colour is laid on after.
+const float ROOM_AT[13] = float[13](0., .12, .24, .31, .335, .4, .5, .57, .64, .705, .74, .84, 1.);
+const float ROOM_IS[13] = float[13](.9, 1., .66, .16, .06, .4, .84, 1., .6, .1, .3, .78, .92);
+float mirrored(float t) {
+  t = fract(t);
+  for (int i = 1; i < 13; i++) {
+    if (t <= ROOM_AT[i]) {
+      float u = (t - ROOM_AT[i - 1]) / (ROOM_AT[i] - ROOM_AT[i - 1]);
+      return mix(ROOM_IS[i - 1], ROOM_IS[i], u * u * (3. - 2. * u));
+    }
+  }
+  return ROOM_IS[12];
+}
+
 // The room's light on a face: soft, from above, dimmer with the lights off.
 float room(vec3 n) {
   return mix(1., .5, uDark) * (.86 + .14 * max(dot(n, uKey), 0.));
@@ -82,8 +101,8 @@ float torch(vec3 p) {
 
 // How a finish takes the light. \`base\` is the art's colour on the white of the border, \`at\` the
 // point of the sheet (box pixels, flat), \`n\` the face's normal, \`p\` where it is, \`ink\` how much
-// of the art there is (0 on the border).
-vec3 finish(vec3 base, vec2 at, vec3 n, vec3 p, float ink) {
+// of the art there is (0 on the border), \`eye\` the way to the eye from there.
+vec3 finish(vec3 base, vec2 at, vec3 n, vec3 p, float ink, vec3 eye) {
   vec3 toLight = normalize(uLight.xyz - p);
   vec3 h = normalize(toLight + VIEW);
   float nh = max(dot(n, h), 0.);
@@ -218,6 +237,41 @@ vec3 finish(vec3 base, vec2 at, vec3 n, vec3 p, float ink) {
     return day * lit * (1. - .55 * phosphor * uDark) + glow * 1.15 + near * .06 * pow(nh, 20.);
   }
 
+  if (uFinish == 5) {
+    // Chrome: mirror foil. It has no colour but its metal's: what it shows is the room, mirrored,
+    // which slides the other way as the light moves and runs round a tilted sheet or a puffy dome
+    // as a mirror's reflection does. The art is printed on it in clear ink, as a foil sticker's is:
+    // where it's white the bare metal shows, black is ink, and a colour tints the metal.
+    vec3 from = normalize(mix(uKey, toLight, near));
+    vec3 r = reflect(-eye, n);
+    vec2 s = at / side;
+    // Foil is never quite flat, so the room's lines waver across it.
+    float waver = noise(s * 2.4 + uSeed) * .533 + noise(s * 4.8 + uSeed + 13.) * .267
+      + noise(s * 9.6 + 26.) * .133 + noise(s * 19.2 + 39.) * .067;
+    // Across the sheet it shows more than the widest stretch between two horizons, so one always crosses it.
+    vec2 e = r.xy * 2. + from.xy * vec2(.22, .36);
+    float t = e.y * .9 + e.x * .28 + (waver - .5) * .16;
+    // Where the room runs past faster than a pixel can show (round a dome's steep edge), it's seen as
+    // its average, not as noise.
+    float l = mix(mirrored(t), .62, smoothstep(.12, .4, fwidth(t)));
+    // The faint grain of rolled foil, along it.
+    l *= .965 + .035 * noise(vec2(at.x * .03, at.y * 1.6) + uSeed);
+    vec3 metal = l < .5 ? mix(uMetal[0], uMetal[1], l * 2.) : mix(uMetal[1], uMetal[2], l * 2. - 1.);
+    // A streak of brighter sky, crossing as the light does.
+    float across = dot(s - .5, vec2(.985, .174)) - (from.x * .6 + from.y * .5) * .5;
+    metal = 1. - (1. - metal) * (1. - .5 * exp(-across * across / .0036));
+    // With the lights off, the room it shows is dark, but for the torch.
+    metal *= mix(1., .28, uDark) + .9 * torch(p);
+    float bare = luma(base);
+    // Ink has a little colour of its own, black's a deep grey; the laminate over it all shines.
+    vec3 printed = metal * base + (1. - bare) * .05 * room(n);
+    vec3 hk = normalize(uKey + VIEW);
+    float sheen = .05 * pow(max(dot(n, hk), 0.), 40.);
+    vec3 laminate = vec3(near * (.45 * pow(nh, 110.) + .04 * pow(nh, 24.)) * mix(1., .6, uDark) + sheen);
+    // And the metal throws the light back where it shows, in its own colour.
+    return printed + laminate + near * .25 * pow(nh, 220.) * uMetal[2] * bare;
+  }
+
   // Paper: matte, the light all but lost in it.
   return base * lit + near * .04 * pow(nh, 14.) * (1. - .5 * uDark);
 }
@@ -261,10 +315,12 @@ float depthAt(vec2 at) {
 }
 
 // The dome's slope at a point, as the face's tilt across the sheet: steep at the edge, level from
-// the rim in, the same curve as dome.ts's \`slopeAt\`.
-vec2 domeTilt(vec2 at) {
-  vec2 e = vec2(uBox.x / uFieldSize.x, 0.);
-  vec2 f = vec2(0., uBox.y / uFieldSize.y);
+// the rim in, the same curve as dome.ts's \`slopeAt\`. Taken \`reach\` texels either side: the field
+// is drawn between its texels in straight lines, so its slope steps from one to the next, which a
+// mirror shows and a wider reach smooths.
+vec2 domeTilt(vec2 at, float reach) {
+  vec2 e = vec2(uBox.x / uFieldSize.x, 0.) * reach;
+  vec2 f = vec2(0., uBox.y / uFieldSize.y) * reach;
   vec2 inward = vec2(depthAt(at + e) - depthAt(at - e), depthAt(at + f) - depthAt(at - f)) / (2. * vec2(e.x, f.y));
   float u = clamp(depthAt(at) / uDome.y, 0., 1.);
   return -inward * 3. * uDome.x / uDome.y * (1. - u) * (1. - u);
@@ -370,7 +426,7 @@ void main() {
       float back = abs(layer.back - flipped);
       vec3 onSheet = layer.normal;
       // A puffy sticker's face is domed; its back is flat.
-      if (uDome.x > 0. && back < .5) onSheet = normalize(onSheet + vec3(domeTilt(layer.at), 0.));
+      if (uDome.x > 0. && back < .5) onSheet = normalize(onSheet + vec3(domeTilt(layer.at, uFinish == 5 ? 3. : 1.), 0.));
       // The cut's rounded edge: the face tilts out over its last pixels.
       if (cut > -2.5 * pixel) onSheet = normalize(onSheet + vec3(cutSlope(layer.at) * smoothstep(-2.5 * pixel, 0., cut) * .9, 0.));
       vec3 normal = normalize(axisX * onSheet.x + axisY * onSheet.y + up * onSheet.z);
@@ -393,13 +449,18 @@ void main() {
         // A torn edge shows the paper inside: white and rough, wider here and there where its
         // fibres pulled out, and none of the finish's shine.
         float torn = texture(uField, clamp(layer.at, vec2(0.), uBox) / uBox).b * uFieldScale;
+        float rim = 0.;
         if (torn < 6.) {
           float fibres = noise(layer.at * .8 + uSeed) + .5 * noise(layer.at * 2.6 - uSeed);
-          float rim = 1. - smoothstep(.5 + fibres * .7, 1.3 + fibres * 1.3, torn);
+          rim = 1. - smoothstep(.5 + fibres * .7, 1.3 + fibres * 1.3, torn);
           base = mix(base, vec3(.97, .96, .93), rim);
           art.a *= 1. - rim;
         }
-        shaded = finish(base, layer.at, normal, where, art.a);
+        // The way to the eye, above the sheet's middle: across a mirror it changes, and so does what it shows.
+        vec3 toEye = uEye > 0. ? normalize(vec3(middle.xy, uEye) - where) : VIEW;
+        shaded = finish(base, layer.at, normal, where, art.a, toEye);
+        // Foil's cut edge catches the light: a hairline of the metal's light round it.
+        if (uFinish == 5) shaded = mix(shaded, uMetal[2] * mix(1., .4, uDark), .6 * (1. - smoothstep(0., 1.3 * pixel, -cut)) * (1. - rim));
       }
       // What lies under the curl is in its shadow.
       if (curled && layer.height == 0.) shaded *= 1. - .4 * curlShadow(layer.at, k);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- **Chrome.** `finish: "chrome"` is mirror foil, in the `metal` given: `silver` (the default) or `gold` (`METALS`). It shows the room, a bright sky over a hard dark horizon and a lighter floor, wavering as foil does, which slides the other way as the light moves and runs round a sticker tilted in the hand or domed with `puffy` as a reflection does; its cut edge catches the light in a hairline. The art is printed on it in clear ink, as a foil sticker's is: white shows the bare metal, black is ink, and a colour tints the metal. With the lights off the room it shows is dark, but for the torch. Drawn flat (before the shader's ready, or without WebGL 2), it's the metal's room, still, under the ink; React's server draws its border in the metal. Where the room runs past faster than a pixel can show it, round a dome's steep edge, it's seen as its average rather than as noise, and a domed chrome sticker's slope is taken over a wider reach than other finishes', so its reflection runs smoothly. The other finishes are drawn as they were.
+- `<sticker-image>` reads `metal`; React's `Sticker` passes it.
+
 ## 1.0.0
 
 Stickers' options, its handle and its states are stable from here: a change that breaks them waits for 2.0. A sticker can tear when it's yanked, and be domed; a peel lifts as paper does and comes off without a jump; its keys are drag and drop's, said aloud; a swipe over it on a phone scrolls the page; and it comes as an element, a Svelte action and a Vue directive.

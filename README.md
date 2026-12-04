@@ -3,7 +3,7 @@
 Stickers for the web. Any picture, die-cut with a border round its outline; peeled from any edge
 on a curl, its back showing, and laid back down, or peeled off and stuck down somewhere else, or
 torn when it's yanked; picked up and moved, swinging from the point it's held by; flat or puffy; and lit by the pointer in its finish: paper, gloss, holographic foil in
-five patterns, glitter, or phosphor that glows when the page goes dark.
+five patterns, glitter, phosphor that glows when the page goes dark, or chrome in silver or gold.
 
 [![Six stickers on a board, a puffy heart, a star in glitter, a holographic lightning bolt, a cloud, a badge in holographic dots and a moon: the foils flash as the pointer passes, the bolt is peeled from its tip, its printed back showing, and laid back down, and the puffy heart is picked up a little off its middle, swung round and set home](https://cesarvenzac.com/media/a74f098a-c7f7-4467-9d50-cdc2b5c1191f.webp)](https://cesarvenzac.com/stickers)
 
@@ -74,10 +74,15 @@ or anything a canvas draws.
 - **Puffy.** With `puffy`, its face is domed, as a sticker under a drop of clear epoxy or padded
   with foam is, in any finish: steep at the edge, level in the middle, the light running round its
   curve. `puffy: 2` is twice as high.
-- **Five finishes.** `paper`; `gloss`, a laminate's highlight; `holo`, holographic foil, the
+- **Six finishes.** `paper`; `gloss`, a laminate's highlight; `holo`, holographic foil, the
   spectrum running across it as the light moves; `glitter`, flakes catching the light one by one;
-  `glow`, glow in the dark. The light is a point above the pointer, and each sticker's `seed`
-  varies its glints, so two in the same finish don't glint alike.
+  `glow`, glow in the dark; `chrome`, mirror foil. The light is a point above the pointer, and each
+  sticker's `seed` varies its glints, so two in the same finish don't glint alike.
+- **Chrome.** A mirror shows the room: a bright sky over a hard dark horizon and a lighter floor,
+  sliding the other way as the light moves and running round a tilted or puffy sticker as a
+  reflection does, the foil's cut edge catching the light. The art is printed on it in clear ink,
+  as a foil sticker's is: white shows the bare metal, black is ink, a colour tints it, so the art
+  to give it is drawn on white. `metal` is `silver` (the default) or `gold`.
 - **Holographic patterns.** The foil is a diffraction grating, and `pattern` lays its grooves:
   `smooth` (broad wavering bands, the default), `lines`, `squares`, `dots` (each disc grooved in
   rings, a bright spoke turned to the light) or `shards` (broken glass). Each patch shines its
@@ -117,12 +122,13 @@ type Sticker = {
   destroy(): void;
 };
 
-const FINISHES = ["paper", "gloss", "holo", "glitter", "glow"]; // type Finish
+const FINISHES = ["paper", "gloss", "holo", "glitter", "glow", "chrome"]; // type Finish
 const PATTERNS = ["smooth", "lines", "squares", "dots", "shards"]; // type Pattern
+const METALS = ["silver", "gold"]; // type Metal
 ```
 
 `StickerOptions`, each with its default where it has one: `finish` (`"gloss"`), `pattern`
-(`"smooth"`), `label`, `outline`, `smooth`, `border`, `back`, `print`, `peel` (true), `drag`
+(`"smooth"`), `metal` (`"silver"`), `label`, `outline`, `smooth`, `border`, `back`, `print`, `peel` (true), `drag`
 (false), `tear` (false, or the speed it tears at), `puffy` (false, or how high), `touch` (`"hold"`, or
 `"press"`), `bounds`, `dark` (`"auto"`), `glow`, `curl`, `comesOff` (0.5), `shine` (true), `place`,
 `seed`, `reducedMotion`, `announce` (true), `words` (`StickerWords`: `picked`, `dropped`, `moved`,

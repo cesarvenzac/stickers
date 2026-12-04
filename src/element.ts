@@ -6,7 +6,7 @@
  *
  *   <sticker-image src="/heart.svg" finish="holo" pattern="dots" drag label="A heart"></sticker-image>
  *
- * Its options are attributes (`finish`, `pattern`, `label`, `outline`, `smooth`, `border`, `back`,
+ * Its options are attributes (`finish`, `pattern`, `metal`, `label`, `outline`, `smooth`, `border`, `back`,
  * `print`, `peel="false"`, `drag`, `tear`, `puffy`, `touch`, `bounds`, `dark`, `glow`, `curl`,
  * `comes-off`, `shine="false"`, `seed`, `reduced-motion`, `announce="false"`); `src` is an
  * attribute or a property (anything a canvas draws, as a property), `place` and `options` are
@@ -25,6 +25,7 @@ const ATTRIBUTES = [
   "src",
   "finish",
   "pattern",
+  "metal",
   "label",
   "outline",
   "smooth",
@@ -65,6 +66,7 @@ export function optionsOf(element: Readable): StickerOptions {
   return {
     finish: read("finish") as StickerOptions["finish"],
     pattern: read("pattern") as StickerOptions["pattern"],
+    metal: read("metal") as StickerOptions["metal"],
     label: read("label"),
     outline: numberOf(element.getAttribute("outline")),
     smooth: numberOf(element.getAttribute("smooth")),
@@ -93,6 +95,7 @@ export function optionsOf(element: Readable): StickerOptions {
 const RESET: Partial<Record<string, Partial<StickerOptions>>> = {
   finish: { finish: "gloss" },
   pattern: { pattern: "smooth" },
+  metal: { metal: "silver" },
   label: { label: "" },
   border: { border: "" },
   back: { back: "" },

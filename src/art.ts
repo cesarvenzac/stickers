@@ -123,9 +123,9 @@ export function prepare(source: CanvasImageSource, box: { width: number; height:
 /**
  * The sticker drawn flat, as a printer would: its border and art, and a soft shadow under it. What
  * shows before the shader is ready, and where there's no WebGL 2. Drawn into `target` (device
- * pixels), the box `margin` CSS pixels in from its edges.
+ * pixels), the box `margin` CSS pixels in from its edges. Chrome is given its `metal`'s tones.
  */
-export function drawFlat(target: HTMLCanvasElement, prepared: Prepared, border: string, margin: number, scale: number) {
+export function drawFlat(target: HTMLCanvasElement, prepared: Prepared, border: string, margin: number, scale: number, metal?: readonly [string, string, string]) {
   const context = target.getContext("2d");
   if (!context) return;
   const { cut } = prepared;
@@ -149,6 +149,23 @@ export function drawFlat(target: HTMLCanvasElement, prepared: Prepared, border: 
   sheetContext.fillRect(0, 0, width, height);
   sheetContext.globalCompositeOperation = "source-over";
   sheetContext.drawImage(prepared.art, 0, 0);
+  if (metal) {
+    // Chrome, still: its room across it as it shows with the light above, under the ink, cut to the shape.
+    const [dark, middle, light] = metal;
+    const room = sheetContext.createLinearGradient(width * 0.35, 0, width * 0.65, height);
+    room.addColorStop(0, light);
+    room.addColorStop(0.3, middle);
+    room.addColorStop(0.42, dark);
+    room.addColorStop(0.56, light);
+    room.addColorStop(0.82, middle);
+    room.addColorStop(1, light);
+    sheetContext.globalCompositeOperation = "multiply";
+    sheetContext.fillStyle = room;
+    sheetContext.fillRect(0, 0, width, height);
+    sheetContext.globalCompositeOperation = "destination-in";
+    sheetContext.drawImage(shape, 0, 0, width, height);
+    sheetContext.globalCompositeOperation = "source-over";
+  }
   context.clearRect(0, 0, target.width, target.height);
   const left = margin * scale;
   context.save();

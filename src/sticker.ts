@@ -19,12 +19,14 @@ import { atRest, type Body, follow, HANDLING, settle, type Spring, sprung, type 
 import { animate, colourOf, given, onPointer, onScheme, pageIsDark, pointerNow, stopAnimating, wantsLessMotion } from "./page.ts";
 import { type Fold, foldFor, liftedShare, pullToLift, type Reach, reachOf } from "./peel.ts";
 import { chargeAfter, glowOf } from "./phosphor.ts";
-import { FINISHES, PATTERNS } from "./shaders.ts";
+import { FINISHES, METALS, PATTERNS } from "./shaders.ts";
 import { areaOf, keptSamples, LEAST_PIECE, type Sample, type Sheet, speedOf, tearSheet, tearSpeedOf, whole } from "./tear.ts";
 
 export type Finish = (typeof FINISHES)[number];
 /** How a holographic foil's grooves are laid: one `smooth` wavering sheet (the default), or `lines`, `squares`, `dots` or `shards`, each grooved its own way. */
 export type Pattern = (typeof PATTERNS)[number];
+/** A chrome finish's metal: `silver` (the default) or `gold`. */
+export type Metal = (typeof METALS)[number];
 
 /** Where a sticker sits: moved `x` and `y` pixels from where the page laid it out, turned `angle` radians clockwise. */
 export type Place = { x: number; y: number; angle: number };
@@ -32,10 +34,12 @@ export type Place = { x: number; y: number; angle: number };
 export type { StickerWords };
 
 export type StickerOptions = {
-  /** How it takes the light: `paper`, `gloss` (the default), `holo` (holographic foil), `glitter` or `glow` (glow in the dark). */
+  /** How it takes the light: `paper`, `gloss` (the default), `holo` (holographic foil), `glitter`, `glow` (glow in the dark) or `chrome` (mirror foil, the art printed on it). */
   finish?: Finish;
   /** A holographic foil's pattern: `smooth` (the default), `lines`, `squares`, `dots` or `shards`. */
   pattern?: Pattern;
+  /** A chrome finish's metal: `silver` (the default) or `gold`. */
+  metal?: Metal;
   /** What it shows, in words, for assistive tech. */
   label?: string;
   /** How wide the border round the art is, in pixels. A sixteenth of the box's shorter side unless said; 0 cuts close to the art. */
@@ -176,6 +180,15 @@ const WHITE: [number, number, number] = [1, 1, 1];
 const BACK: [number, number, number] = [0.86, 0.86, 0.87];
 /** Phosphor's own green, the colour a glow-in-the-dark star glows. */
 const PHOSPHOR: [number, number, number] = [0.62, 1, 0.55];
+
+/** Each metal a chrome finish comes in: what it shows of the room's dark, its middle and its light, as CSS colours. */
+export const METAL_TONES: Record<Metal, readonly [string, string, string]> = {
+  silver: ["#1c1f24", "#8c939e", "#fbfcfe"],
+  gold: ["#3a2402", "#c4912a", "#fff2c9"],
+};
+const rgbOf = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+/** A metal's tones as the shader takes them: a matrix, its columns the dark, the middle and the light. */
+export const metalOf = (metal: Metal | undefined) => METAL_TONES[metal && metal in METAL_TONES ? metal : "silver"].flatMap(rgbOf);
 
 const DEFAULTS = { finish: "gloss" as Finish, peel: true, drag: false, dark: "auto" as const, comesOff: 0.5, shine: true };
 
@@ -1305,7 +1318,8 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
     if (!s) {
       if (!drawnWithStage) {
         frame = fitted(canvas, frame, null, prepared.hull);
-        drawFlat(canvas, prepared, `rgb(${colours.border.map((c) => Math.round(c * 255)).join(" ")})`, margin, scale);
+        const metal = settings.finish === "chrome" ? METAL_TONES[settings.metal && settings.metal in METAL_TONES ? settings.metal : "silver"] : undefined;
+        drawFlat(canvas, prepared, `rgb(${colours.border.map((c) => Math.round(c * 255)).join(" ")})`, margin, scale, metal);
         hideStandIns();
       }
       return;
@@ -1392,6 +1406,7 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
         uSeed: seed,
         uCharge: glowOf(charge),
         uGlow: colours.glow,
+        uMetal: metalOf(settings.metal),
         uFieldScale: prepared.fieldScale,
         uFieldSize: [prepared.cut.width, prepared.cut.height],
         uBorder: colours.border,

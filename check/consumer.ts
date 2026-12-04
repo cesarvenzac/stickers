@@ -8,6 +8,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   type Finish,
   FINISHES,
+  type Metal,
+  METALS,
   type Pattern,
   PATTERNS,
   type Place,
@@ -25,11 +27,13 @@ import { type StickerBinding, vSticker } from "@cesarvenzac/stickers/vue";
 
 const finish: Finish = "holo";
 const pattern: Pattern = "dots";
+const metal: Metal = "gold";
 const place: Place = { x: 12, y: -4, angle: 0.2 };
 const words: Partial<StickerWords> = { picked: (label) => `${label} pris`, keys: ({ move }) => (move ? "Espace le prend." : "") };
 const options: StickerOptions = {
   finish,
   pattern,
+  metal,
   label: "A heart",
   outline: 8,
   smooth: 16,
@@ -65,7 +69,7 @@ export const start = (element: HTMLElement, src: Source): Sticker => {
   return made;
 };
 if (typeof sticker !== "function") throw new Error("sticker isn't a function");
-if (FINISHES.length !== 5 || PATTERNS.length !== 5) throw new Error("five finishes, five patterns");
+if (FINISHES.length !== 6 || PATTERNS.length !== 5 || METALS.length !== 2) throw new Error("six finishes, five patterns, two metals");
 
 // The adapters, typechecked as Svelte and Vue would call them, and the element read as a page would.
 const params: StickerParams = { src: "/heart.svg", finish: "holo", drag: true };
@@ -85,4 +89,4 @@ const props: StickerProps = { src: "<svg viewBox='0 0 24 24'><circle cx='12' cy=
 const markup = renderToStaticMarkup(createElement(StickerComponent, props));
 if (!markup.includes(`class="dot"`) || !markup.includes("<circle") || !markup.includes(`aria-label="A dot"`)) throw new Error("Sticker didn't draw its art for the server");
 
-console.log(`${FINISHES.join(", ")}; foils ${PATTERNS.join(", ")}; ${markup.length} characters drawn on a server`);
+console.log(`${FINISHES.join(", ")}; foils ${PATTERNS.join(", ")}; metals ${METALS.join(", ")}; ${markup.length} characters drawn on a server`);
