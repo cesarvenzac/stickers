@@ -73,6 +73,8 @@ export function fitIn(art: { width: number; height: number }, box: { width: numb
 }
 
 export type Prepared = {
+  /** The box it was drawn for, in CSS pixels. */
+  box: { width: number; height: number };
   /** The art as drawn over the box, at `scale` device pixels a box pixel. */
   art: HTMLCanvasElement;
   cut: Cut;
@@ -117,7 +119,7 @@ export function prepare(source: CanvasImageSource, box: { width: number; height:
   const sx = box.width / fieldWidth;
   const sy = box.height / fieldHeight;
   const hull = hullOf(cut).map((point) => ({ x: point.x * sx, y: point.y * sy }));
-  return { art, cut, fieldScale: (sx + sy) / 2, hull };
+  return { box: { width: box.width, height: box.height }, art, cut, fieldScale: (sx + sy) / 2, hull };
 }
 
 /**
@@ -167,11 +169,16 @@ export function drawFlat(target: HTMLCanvasElement, prepared: Prepared, border: 
     sheetContext.globalCompositeOperation = "source-over";
   }
   context.clearRect(0, 0, target.width, target.height);
+  // The art is prepared finer than the canvas draws (and coarser on the densest screens): drawn
+  // at the box's size, not its own.
   const left = margin * scale;
+  const across = prepared.box.width * scale;
+  const down = prepared.box.height * scale;
   context.save();
   context.filter = `blur(${1.5 * scale}px)`;
   context.globalAlpha = 0.22;
-  context.drawImage(shape, left, left + 1.2 * scale, width, height);
+  context.drawImage(shape, left, left + 1.2 * scale, across, down);
   context.restore();
-  context.drawImage(sheet, left, left);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(sheet, left, left, across, down);
 }
