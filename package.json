@@ -1,6 +1,6 @@
 {
   "name": "@cesarvenzac/stickers",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Stickers for the web: die-cut from any picture, peeled from any edge on a curl, torn when yanked, picked up and stuck down elsewhere, domed or flat, and lit by the pointer in finishes of paper, gloss, holographic foil in five patterns, glitter, glow-in-the-dark and chrome in silver or gold. One WebGL 2 shader, no dependencies; React, Svelte, Vue or a custom element.",
   "keywords": [
     "sticker",

@@ -278,6 +278,16 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
   let waitTimer = 0;
   let fingerTaken = false;
   let captured: number | null = null;
+  /**
+   * The pointer holding or peeling it, heard over the whole window until it lets go: moved faster
+   * than the sticker follows, it's out from over it, and where the browser doesn't hand the sticker
+   * its events (`setPointerCapture`) they'd go to whatever is under it instead.
+   */
+  let tracked: number | null = null;
+  /** The last pointer event the window passed on, so the sticker doesn't take it twice as it arrives there too. */
+  let passedOn: Event | null = null;
+  /** Where the hand peeling it is, in the window: it comes off there, the hand held still or not. */
+  let peeledBy: Point | null = null;
   // The light, and the lights.
   let light: Point = { x: 0, y: 0 };
   let shine = sprung(0);
@@ -604,8 +614,10 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
     if (state === "held" && settling) settling = false;
     homing = null;
     keyMoved = 0;
-    if (plan.kind === "peel") startPeel(at, plan.edge);
-    else hold({ x: at.x - box.width / 2, y: at.y - box.height / 2 }, client);
+    if (plan.kind === "peel") {
+      peeledBy = client;
+      startPeel(at, plan.edge);
+    } else hold({ x: at.x - box.width / 2, y: at.y - box.height / 2 }, client);
   }
 
   function startPeel(at: Point, edge: Edge) {
@@ -877,6 +889,7 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
   };
 
   function capture(id: number) {
+    track(id);
     try {
       element.setPointerCapture(id);
       captured = id;
@@ -911,6 +924,42 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
     waiting = null;
   }
 
+  function track(id: number) {
+    if (tracked === null) {
+      // Heard on the way down, before anything on the page can stop it.
+      window.addEventListener("pointermove", moveAnywhere, true);
+      window.addEventListener("pointerup", upAnywhere, true);
+      window.addEventListener("pointercancel", cancelAnywhere, true);
+    }
+    tracked = id;
+  }
+
+  function untrack() {
+    if (tracked === null) return;
+    tracked = null;
+    window.removeEventListener("pointermove", moveAnywhere, true);
+    window.removeEventListener("pointerup", upAnywhere, true);
+    window.removeEventListener("pointercancel", cancelAnywhere, true);
+  }
+
+  const moveAnywhere = (event: PointerEvent) => {
+    if (event.pointerId !== tracked) return;
+    passedOn = event;
+    // A mouse back with no button down was let go where the page couldn't hear it, out of the window.
+    if (event.pointerType === "mouse" && !event.buttons) release(event, false);
+    else move(event);
+  };
+  const upAnywhere = (event: PointerEvent) => {
+    if (event.pointerId !== tracked) return;
+    passedOn = event;
+    release(event, false);
+  };
+  const cancelAnywhere = (event: PointerEvent) => {
+    if (event.pointerId !== tracked) return;
+    passedOn = event;
+    release(event, true);
+  };
+
   const move = (event: PointerEvent) => {
     if (waiting && event.pointerId === waiting.id) {
       const next = movedTo(waiting, { x: event.clientX, y: event.clientY });
@@ -927,6 +976,7 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
     if (!prepared || state === "off" || leaving) return;
     if (pulling) {
       const now = performance.now();
+      peeledBy = { x: event.clientX, y: event.clientY };
       samples = keptSamples([...samples, { x: event.clientX, y: event.clientY, time: now }], now);
       pullTo(localOf(event.clientX, event.clientY), true);
       // Yanked, it tears rather than lifting more (as soon as enough of it is drawn up, in the
@@ -956,6 +1006,8 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
   /** The pointer let go of it, or the browser took it (`cancelled`): nothing comes off for that. */
   const release = (event: PointerEvent, cancelled: boolean) => {
     document.removeEventListener("keydown", escapeFromPage, true);
+    if (event.pointerId === tracked) untrack();
+    peeledBy = null;
     if (waiting && event.pointerId === waiting.id) letWaitingGo();
     if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
     if (captured === event.pointerId) captured = null;
@@ -973,8 +1025,16 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
     } else if (holder === "pointer" && !settling) drop();
     element.style.cursor = "";
   };
-  const up = (event: PointerEvent) => release(event, false);
-  const cancel = (event: PointerEvent) => release(event, true);
+  // Over the sticker: the pointer's events the window hasn't passed on already.
+  const moveHere = (event: PointerEvent) => {
+    if (event !== passedOn) move(event);
+  };
+  const up = (event: PointerEvent) => {
+    if (event !== passedOn) release(event, false);
+  };
+  const cancel = (event: PointerEvent) => {
+    if (event !== passedOn) release(event, true);
+  };
 
   const leaveHover = () => {
     if (!pulling && holder !== "pointer") element.style.cursor = "";
@@ -1217,6 +1277,8 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
         if (unrolling) grip = heldPoint();
         // Yanked, it tears once enough of it is drawn lifted.
         if (tearArmed && pulling && shareNow() >= TEAR_FROM && tearNow()) tearArmed = false;
+        // Past half way it comes off into the hand, though the hand stopped before the drawing got there.
+        if (pulling && settings.drag && !tearArmed && peeledBy && shareNow() >= settings.comesOff) pickUp(peeledBy);
         // Lying flat again where it was, it goes back among its neighbours.
         if (peelRaised && !pulling && !leaving && !holder && state === "resting" && atRest(pullX, 0.05) && atRest(pullY, 0.05)) {
           element.style.zIndex = peelZ;
@@ -1461,7 +1523,7 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
     else redraw();
   });
   element.addEventListener("pointerdown", down);
-  element.addEventListener("pointermove", move);
+  element.addEventListener("pointermove", moveHere);
   element.addEventListener("pointerup", up);
   element.addEventListener("pointercancel", cancel);
   element.addEventListener("pointerleave", leaveHover);
@@ -1509,7 +1571,7 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
       stopScheme();
       letGoOfRegion();
       element.removeEventListener("pointerdown", down);
-      element.removeEventListener("pointermove", move);
+      element.removeEventListener("pointermove", moveHere);
       element.removeEventListener("pointerup", up);
       element.removeEventListener("pointercancel", cancel);
       element.removeEventListener("pointerleave", leaveHover);
@@ -1517,6 +1579,7 @@ export function sticker(element: HTMLElement, src: Source, options: StickerOptio
       element.removeEventListener("contextmenu", menu);
       element.removeEventListener("keydown", key);
       document.removeEventListener("keydown", escapeFromPage, true);
+      untrack();
       for (const piece of [...pieces]) dropPiece(piece);
       releaseTextures();
       canvas.remove();

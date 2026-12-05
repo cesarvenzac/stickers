@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- A sticker held or peeled by the pointer keeps to it however fast it's moved. Moved faster than the sticker follows, the pointer was out from over it, and where the browser doesn't hand the sticker the pointer's events (`setPointerCapture`) they went to whatever was under it instead: the sticker stopped short, still held, and didn't hear it let go. It now hears the pointer over the whole window until it's let go, and a mouse back with no button down, let go out of the window, sets it down.
+- A sticker that can be moved, peeled past half way, comes off into the hand though the hand has stopped. It was only looked at as the pointer moved, so one yanked in a single move stayed peeled where it lay until the pointer moved again.
+
 ## 1.1.1
 
 - Drawn flat (before the shader's ready, or without WebGL 2), a sticker is the size it's drawn in WebGL. It was drawn at the size its art is prepared at, a seventh larger and off its middle (and smaller on the densest screens), so it shrank as the shader took over.
